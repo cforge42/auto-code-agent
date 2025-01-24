@@ -1,12 +1,12 @@
 import os
-import openai
 import chromadb
 from dotenv import load_dotenv
+from models.models import create_embeddings
 
 # Load environment variables once when the module is imported
 load_dotenv()
 
-def retrieve_documents(query, k=5):
+def retrieve_documents(query, model, k=5):
     """
     Retrieves the top-k most similar documents from the specified Chroma collection based on the query,
     using OpenAI embeddings and a persistent Chroma client.
@@ -14,17 +14,16 @@ def retrieve_documents(query, k=5):
     Args:
         query (str): The query string to search for.
         k (int): Number of top similar documents to retrieve.
-        collection_name (str, optional): Name of the collection to query. Defaults to "general" if not provided.
+        collection_name (str, optional): Name of the collection to query. Defaults to "simple_rag" if not provided.
         
     Returns:
         dict: A dictionary containing retrieved documents and their metadata.
     """
-    openai.api_key = os.getenv("OPENAI_API_KEY")
-    
+
     # Use the DB_PATH from environment or default to .chroma
     db_path = os.getenv("DB_PATH") or ".chroma"
     
-    collection_name = "general"
+    collection_name = "simple_rag"
 
     # Initialize a persistent Chroma client
     try:
@@ -35,17 +34,8 @@ def retrieve_documents(query, k=5):
     # Access the specified collection or create it if it doesn't exist
     collection = client.get_or_create_collection(name=collection_name)
 
-    # Use OpenAI API to compute the embedding for the query
-    try:
-        response = openai.embeddings.create(
-            model="text-embedding-ada-002",
-            input=[query]
-        )
-    except Exception as e:
-        raise RuntimeError(f"Error while fetching embedding from OpenAI: {e}")
-
-    # Extract the query embedding from the response using .data attribute
-    query_embedding = [response.data[0].embedding]
+    query_embedding = create_embeddings([query], model=model)
+    query_embedding = [query_embedding[0]]
 
     # Query the collection for similar documents
     results = collection.query(
